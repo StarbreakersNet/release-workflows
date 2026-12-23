@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addedLines, settledChangelog, unreleased, versionedChangelog, versionSection } from "./changelog.mjs";
 import { changelogErrors } from "./check-changelog.mjs";
@@ -6,6 +6,7 @@ import { readConfig } from "./config.mjs";
 import { fileAt, git, listTags } from "./git.mjs";
 import { releaseBody, versionPrText, writeNotes } from "./notes.mjs";
 import { report, setOutputs } from "./output.mjs";
+import { readText, writeText } from "./text.mjs";
 import { currentVersion, withVersion } from "./version-files.mjs";
 import { checkBranch, latestBeta, latestStable, MAIN, nextVersion, previousTag, VERSION_COMMIT } from "./versions.mjs";
 
@@ -53,7 +54,7 @@ export function plan(folder) {
   const version = nextVersion({ channel, type, branch, tags });
   const stable = latestStable(tags).tag;
   const changelogs = Object.entries(files).map(([language, file]) => {
-    const text = readFileSync(file, "utf8");
+    const text = readText(file);
     const released = fileAt(stable, file);
     checkHistory(branch, text, released, stable);
     return { language, file, text: settledChangelog(text, stable, released) };
@@ -108,13 +109,13 @@ export function plan(folder) {
 
 /** Writes the planned number and changelogs in the project's files. */
 export function apply(folder) {
-  const release = JSON.parse(readFileSync(join(folder, "plan.json"), "utf8"));
+  const release = JSON.parse(readText(join(folder, "plan.json")));
   const { versionFiles } = readConfig();
-  const current = currentVersion(versionFiles[0], readFileSync(versionFiles[0], "utf8"));
+  const current = currentVersion(versionFiles[0], readText(versionFiles[0]));
   for (const file of versionFiles) {
-    writeFileSync(file, withVersion(file, readFileSync(file, "utf8"), current, release.version));
+    writeText(file, withVersion(file, readText(file), current, release.version));
   }
   for (const { language, file, text } of release.changelogs) {
-    writeFileSync(file, versionedChangelog(text, { ...release, notes: release.notes[language] }));
+    writeText(file, versionedChangelog(text, { ...release, notes: release.notes[language] }));
   }
 }

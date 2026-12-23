@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { versionSection } from "./changelog.mjs";
 import { readConfig } from "./config.mjs";
-import { gh, git, isAncestor, listTags } from "./git.mjs";
+import { fileAt, gh, git, isAncestor, listTags } from "./git.mjs";
 import { releaseBody } from "./notes.mjs";
 import { report, setOutputs } from "./output.mjs";
 import { currentVersion } from "./version-files.mjs";
@@ -104,13 +104,12 @@ export function merged(folder) {
     throw new Error(`${version} does not come from a version PR ("${RELEASE_LABEL}" label): nothing is published`);
   }
   const released = releasedCommit(commit, pull.head.sha);
-  const read = file => git("show", `${released}:${file}`);
   const [versionFile] = config.versionFiles;
-  if (currentVersion(versionFile, read(versionFile)) !== version) {
+  if (currentVersion(versionFile, fileAt(released, versionFile)) !== version) {
     throw new Error(`${versionFile} does not have the number ${version} in ${released}`);
   }
   const notes = Object.fromEntries(
-    Object.entries(config.changelogs).map(([language, file]) => [language, versionSection(read(file), version)]),
+    Object.entries(config.changelogs).map(([language, file]) => [language, versionSection(fileAt(released, file), version)]),
   );
   if (Object.values(notes).some(text => !text)) {
     throw new Error(`no notes for ${version} in the changelogs of ${released}`);
