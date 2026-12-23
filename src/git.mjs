@@ -1,0 +1,29 @@
+import { execFileSync } from "node:child_process";
+
+const OPTIONS = { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] };
+
+export function git(...args) {
+  return execFileSync("git", args, OPTIONS);
+}
+
+export function gh(path) {
+  return JSON.parse(execFileSync("gh", ["api", path], OPTIONS));
+}
+
+export function listTags() {
+  return git("tag", "--list").split("\n").filter(Boolean);
+}
+
+/** A file of a commit, empty if it did not exist yet. */
+export function fileAt(commit, file) {
+  return git("ls-tree", "--name-only", commit, "--", file).trim() ? git("show", `${commit}:${file}`) : "";
+}
+
+export function isAncestor(commit, of) {
+  try {
+    git("merge-base", "--is-ancestor", commit, of);
+    return true;
+  } catch {
+    return false;
+  }
+}

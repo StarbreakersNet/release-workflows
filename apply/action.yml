@@ -1,0 +1,12 @@
+name: apply
+description: Writes the number and the notes of the version being released in the checked out project, before it is built.
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: release-plan
+        path: ${{ runner.temp }}/release-plan
+    # Node.js comes with GitHub's runners, on every system
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/../src/cli.mjs" apply "$RUNNER_TEMP/release-plan"

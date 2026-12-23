@@ -1,0 +1,100 @@
+name: version-pr
+
+# A stable, once checked and built: opens the version PR, whose merge publishes these same files
+# (merged.yml, then publish.yml). Replaces the version PR that was waiting.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  version-pr:
+    name: Version PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+      VERSION: ${{ inputs.version }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: $/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/release-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: ${{ runner.temp }}/artifacts
+      # Empty when a version that failed to build is prepared again without any change
+      - name: Version commit
+        run: |
+          node "$RELEASE_CLI" apply "$RUNNER_TEMP/release-plan"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --allow-empty -m "chore(release): version $VERSION"
+          head="$BRANCH"
+          if [ "$BRANCH" = main ]; then
+            head="chore/release-$VERSION-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          fi
+          git push origin "HEAD:refs/heads/$head"
+          build_name=$(node "$RELEASE_CLI" build-name HEAD)
+          {
+            echo "HEAD_BRANCH=$head"
+            echo "BUILD_NAME=$build_name"
+          } >> "$GITHUB_ENV"
+      - name: Files to publish
+        run: node "$RELEASE_CLI" gather "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/built"
+      # Named after the content of the version commit: the merge finds it only if nothing but the changelogs changed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ env.BUILD_NAME }}
+          path: ${{ runner.temp }}/built
+          if-no-files-found: error
+          overwrite: true
+      - name: Pull request
+        run: |
+          plan="$RUNNER_TEMP/release-plan"
+          title="chore(release): version $VERSION"
+          gh label create release --force --color 0E8A16 --description "Merging this PR publishes the version"
+          pr=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&head=${GH_REPO%%/*}:$HEAD_BRANCH" --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh api "repos/$GH_REPO/pulls/$pr" --jq '.body // ""' > "$plan/current.md"
+            node "$RELEASE_CLI" body "$plan" > "$plan/body.md"
+            gh api -X PATCH "repos/$GH_REPO/pulls/$pr" -F "body=@$plan/body.md" --silent
+          else
+            node "$RELEASE_CLI" body "$plan" > "$plan/body.md"
+            if ! url=$(gh pr create --head "$HEAD_BRANCH" --base main --title "$title" --body-file "$plan/body.md"); then
+              echo "::error::the version PR could not be opened: check Settings > Actions > General > Allow GitHub Actions to create and approve pull requests, then run this job again"
+              exit 1
+            fi
+            pr="${url##*/}"
+          fi
+          # Without it, merging the PR publishes nothing
+          gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=release" --silent
+          gh api "repos/$GH_REPO/statuses/$(git rev-parse HEAD)" --silent -f state=success -f context=release \
+            -f description="Checked and built: merging publishes $VERSION" -f target_url="$RUN_URL"
+          echo "PR=$pr" >> "$GITHUB_ENV"
+          echo "Merging [#$pr]($GITHUB_SERVER_URL/$GH_REPO/pull/$pr) publishes $VERSION, closing it publishes nothing." >> "$GITHUB_STEP_SUMMARY"
+      - name: Close the version PR it replaces
+        if: github.ref_name == 'main'
+        run: |
+          gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == env.GH_REPO and (.head.ref | startswith("chore/release-"))) | "\(.number) \(.head.ref)"' |
+            while read -r number branch; do
+              if [ "$number" != "$PR" ]; then
+                gh pr close "$number" --comment "Remplacée par #$PR." < /dev/null
+                git push origin --delete "$branch"
+              fi
+            done
