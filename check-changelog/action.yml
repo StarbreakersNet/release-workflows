@@ -1,0 +1,7 @@
+name: check-changelog
+description: Fails when the changelogs of the checked out project do not say the same thing in each language.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/../src/cli.mjs" check-changelog

@@ -1,0 +1,10 @@
+name: setup
+description: Node.js and the path of these scripts, in RELEASE_CLI. Only for the workflows of this repository.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: lts/*
+    - shell: bash
+      run: echo "RELEASE_CLI=$GITHUB_ACTION_PATH/../src/cli.mjs" >> "$GITHUB_ENV"

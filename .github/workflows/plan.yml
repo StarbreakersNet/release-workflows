@@ -1,0 +1,54 @@
+name: plan
+
+# First step of a release: the number and the notes, from the tags, the channel and the type. They
+# go to the "release-plan" artifact of the run, which the build and the publication read.
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: beta, stable or alpha
+        type: string
+        required: true
+      type:
+        description: patch, minor or major, counted from the latest stable
+        type: string
+        required: true
+      dry_run:
+        description: Shows the number, the notes and what was merged, and goes no further
+        type: boolean
+        default: false
+    outputs:
+      version:
+        value: ${{ jobs.plan.outputs.version }}
+      action:
+        description: publish, prepare (the version PR), or nothing for a dry run
+        value: ${{ jobs.plan.outputs.action }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Number and notes
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      action: ${{ steps.plan.outputs.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: $/setup
+      - id: plan
+        run: node "$RELEASE_CLI" plan "$RUNNER_TEMP/release-plan"
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          TYPE: ${{ inputs.type }}
+          BRANCH: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/release-plan
