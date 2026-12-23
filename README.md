@@ -51,13 +51,29 @@ Someone runs `release` in the project (Actions tab → release → Run workflow)
 
 ## Adopting it in a project
 
-The project must have a `main` branch and a Cargo workspace, and be public if its app reads its updates from GitHub without signing in. Do steps 2 to 6 in one PR.
+What the project needs before starting:
+
+- **A Cargo workspace.** The number is only written in `Cargo.toml` and `Cargo.lock` today: a project without Rust, versioned in a `package.json` for example, is not supported yet.
+- **A default branch named `main`.**
+- **To be public**, if its app looks for its updates on GitHub without signing in.
+
+Steps 2 to 6 go together in one PR.
 
 ### 1. GitHub settings
 
-- Settings > Actions > General > Workflow permissions: check **Allow GitHub Actions to create and approve pull requests**. Without it, a stable cannot open its version PR.
-- Settings > General > Pull Requests: allow **merge commits** only. A squash or a rebase rewrites the version commit, which the merge must bring as it is.
-- If `main` requires status checks: GitHub does not start them on a PR opened by a workflow. Approve the run that the version PR offers.
+**Let GitHub Actions open pull requests.** In Settings > Actions > General, under "Workflow permissions", check "Allow GitHub Actions to create and approve pull requests". `release` opens the version PR of a stable itself: without this box, it fails at that step.
+
+**Merge with merge commits only.** In Settings > General, under "Pull Requests", keep "Allow merge commits" and uncheck squash and rebase merging. After a merge, `main.yml` looks for the version commit that `release` made. Squash and rebase replace this commit with another one, and the version may not be published.
+
+**Does `main` only accept PRs whose checks passed?** This is the "Require status checks to pass" rule, in Settings > Rules or Settings > Branches. Without this rule, there is nothing to do: the version PR can be merged at once, even if GitHub shows a banner about workflows waiting for approval.
+
+With this rule, each stable needs one more click:
+
+- When a workflow opens a PR, GitHub prepares the checks of this PR but [waits for someone to approve them](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow). This is the case of the version PR. The PRs that people open start their checks by themselves as usual, and betas and alphas have no PR.
+- On the version PR, the merge button is therefore blocked, and a banner next to it says that workflows are waiting for approval.
+- Click **Approve workflows to run** in this banner, wait for the checks to pass, then merge.
+
+The checks already passed before `release` opened the PR: this second run is only there to satisfy the rule.
 
 ### 2. The version, in one place
 
@@ -68,7 +84,9 @@ The number lives in `Cargo.toml`, and nobody writes it anymore. An existing proj
 version = "0.0.0"
 ```
 
-Each crate takes it with `version.workspace = true`, and `Cargo.lock` is committed. In a Tauri app, remove `version` from `tauri.conf.json`: Tauri then uses the one of `Cargo.toml`.
+- In the `Cargo.toml` of each crate, write `version.workspace = true` instead of a number.
+- Commit `Cargo.lock`.
+- In a Tauri app, remove `version` from `tauri.conf.json`: Tauri then uses the one of `Cargo.toml`.
 
 ### 3. The changelogs
 
@@ -192,9 +210,11 @@ jobs:
   # One job per system, with the same first two steps
 ```
 
-- `apply` comes right after the checkout, before anything reads the version or uses the Cargo cache.
-- Each file of `release.json` is in exactly one artifact, whose name does not start with `release-`.
-- No `concurrency` group with `cancel-in-progress` around a build that `release` or `main` called: it could cancel a publication.
+Three things to respect:
+
+- **Keep `apply` right after the checkout.** It writes the new number in the project: anything built before it would carry the old one.
+- **Upload each file of `release.json` once**, under the exact name written there. The artifact can have any name, except one that starts with `release-`: those belong to these workflows.
+- **Leave `concurrency` out of `build.yml`.** With it, a build started by hand could cancel the one of a version about to be published.
 
 ### 6. The two workflows that call this repository
 
@@ -274,7 +294,10 @@ jobs:
 
 #### `.github/workflows/main.yml`
 
-Every push on `main`: publishes after the merge of a version PR, runs the checks otherwise. Keep the `run-name`, which tells one from the other, and no `concurrency` group, which could cancel a publication.
+It runs at every push on `main`, usually a merged PR. If this was a version PR, it publishes the version. Otherwise, it runs the checks.
+
+- Copy the `run-name` line as it is. It names the run "Release" when a version is published, and the next runs use this name to find the last commit that was really checked.
+- Do not add a `concurrency` group: GitHub could then cancel a publication when another PR is merged.
 
 ```yaml
 name: main
@@ -325,7 +348,7 @@ jobs:
       contents: write
 ```
 
-`arrived` also gives `checked`, the last commit whose checks passed, for a project whose checks can look only at what changed since.
+To save time, a project can check only what changed: `needs.arrived.outputs.checked` is the last commit of `main` whose checks passed, empty if there is none.
 
 #### `.github/dependabot.yml`, optional
 
@@ -352,8 +375,8 @@ updates:
 The number is counted from the latest stable tag, so there must be one, **without a `v`**: `0.12.0`, not `v0.12.0`.
 
 - **New project**: once the PR is merged, [create a release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository#creating-a-release) with a new `0.0.0` tag on `main`, then delete that release: its tag stays, and that is all that matters. The first `minor` version is then `0.1.0`, and the first `major` one is `1.0.0`.
-- **Tags with a `v`**: add the bare tag of the latest stable on the same commit, `git tag 0.12.0 'v0.12.0^{}' && git push origin 0.12.0`. Check first that the app already installed accepts a version whose tag has no `v`.
-- **Tags without a `v`**: nothing to do. A latest stable without a changelog is accepted.
+- **Tags with a `v`**: add a second tag without the `v` on the commit of the latest stable, only for this one: `git tag 0.12.0 'v0.12.0^{}' && git push origin 0.12.0`. The next versions have no `v` either, so check first that the app people have installed can read such a tag.
+- **Tags without a `v`**: nothing to do, even if the latest stable had no changelog yet.
 
 ### 8. Try it
 
