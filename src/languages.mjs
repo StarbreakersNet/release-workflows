@@ -13,7 +13,7 @@ export const LANGUAGES = {
     sections: {
       added: "Nouveautés",
       changed: "Changements",
-      deprecated: "Bientôt retiré",
+      deprecated: "Déprécié",
       removed: "Retiré",
       fixed: "Corrections",
       security: "Sécurité",
