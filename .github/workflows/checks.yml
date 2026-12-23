@@ -10,10 +10,67 @@ permissions:
 
 jobs:
   tests:
-    name: Tests
+    name: Tests (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: $/setup
+      - run: node --test
+
+  plan:
+    name: Plan of a test project
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: $/setup
-      - run: test -f "$RELEASE_CLI"
-      - run: node --test
+      - run: |
+          cp -R test/project "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          git init --quiet --initial-branch=main
+          git add --all
+          git -c user.name=test -c user.email=test@localhost commit --quiet --message=test
+          git tag 0.1.0
+          node "$RELEASE_CLI" plan "$RUNNER_TEMP/release-plan"
+        env:
+          CHANNEL: beta
+          TYPE: minor
+          BRANCH: main
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/release-plan
+
+  # The action that runs on the project's build machines, where git may check files out with other line endings
+  apply:
+    name: Apply (${{ matrix.os }})
+    needs: plan
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: cp -R test/project/. .
+      - if: runner.os == 'Windows'
+        run: test "$(tr -cd '\r' < Cargo.toml | wc -c)" -gt 0
+      - uses: $/check-changelog
+      - uses: $/apply
+      - run: |
+          grep -F 'version = "0.2.0-beta.1"' Cargo.toml
+          grep -F 'version = "0.2.0-beta.1"' Cargo.lock
+          grep -F '## [0.2.0-beta.1]' CHANGELOG.md
+          grep -F '## [0.2.0-beta.1]' CHANGELOG.fr.md
+          for file in Cargo.toml Cargo.lock CHANGELOG.md CHANGELOG.fr.md; do
+            expected=0
+            if [ "$RUNNER_OS" = Windows ]; then
+              expected=$(tr -cd '\n' < "$file" | wc -c)
+            fi
+            test "$(tr -cd '\r' < "$file" | wc -c)" -eq "$expected"
+          done

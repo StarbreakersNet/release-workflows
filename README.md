@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.1
+      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.2
 
   # The project's jobs: format, lint, tests…
 ```
@@ -197,7 +197,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.1
+        uses: StarbreakersNet/release-workflows/apply@v1.0.2
 
       # Here, the project builds, signs with its secrets, and makes App-Windows.zip
 
@@ -250,7 +250,7 @@ concurrency:
 
 jobs:
   plan:
-    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.1
+    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.2
     with:
       channel: ${{ inputs.channel }}
       type: ${{ inputs.type }}
@@ -271,7 +271,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'publish'
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.1
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
     with:
       version: ${{ needs.plan.outputs.version }}
       commit: ${{ github.sha }}
@@ -282,7 +282,7 @@ jobs:
   version-pr:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'prepare'
-    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.1
+    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.2
     with:
       version: ${{ needs.plan.outputs.version }}
     permissions:
@@ -312,7 +312,7 @@ permissions:
 
 jobs:
   arrived:
-    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.1
+    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.2
     permissions:
       actions: read
       contents: read
@@ -337,7 +337,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.arrived.outputs.action == 'publish'
       && (needs.arrived.outputs.build_run != '' || needs.build.result == 'success') }}
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.1
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
     with:
       version: ${{ needs.arrived.outputs.version }}
       commit: ${{ needs.arrived.outputs.commit }}

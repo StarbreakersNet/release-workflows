@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { normalized } from "./text.mjs";
 
 const OPTIONS = { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] };
 
@@ -16,7 +17,7 @@ export function listTags() {
 
 /** A file of a commit, empty if it did not exist yet. */
 export function fileAt(commit, file) {
-  return git("ls-tree", "--name-only", commit, "--", file).trim() ? git("show", `${commit}:${file}`) : "";
+  return git("ls-tree", "--name-only", commit, "--", file).trim() ? normalized(git("show", `${commit}:${file}`)) : "";
 }
 
 export function isAncestor(commit, of) {
