@@ -31,3 +31,18 @@ test("a section or a version missing on one side is refused", () => {
   assert.match(errors(ENGLISH.replace("## [0.11.0]", released), FRENCH)[0], /0\.12\.0.*missing in CHANGELOG\.fr\.md/);
   assert.match(errors(ENGLISH, FRENCH.replace("## [0.11.0]", released))[0], /only in CHANGELOG\.fr\.md/);
 });
+
+test("each section has its French title", () => {
+  const section = title => `# Changelog\n\n## [Unreleased]\n\n### ${title}\n\n- One\n`;
+  const titles = {
+    Added: "Nouveautés",
+    Changed: "Changements",
+    Deprecated: "Déprécié",
+    Removed: "Retiré",
+    Fixed: "Corrections",
+    Security: "Sécurité",
+  };
+  for (const [english, french] of Object.entries(titles)) {
+    assert.deepEqual(errors(section(english), section(french)), []);
+  }
+});
