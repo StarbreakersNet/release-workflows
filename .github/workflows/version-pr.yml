@@ -37,10 +37,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: ${{ runner.temp }}/artifacts
-      # Empty when a version that failed to build is prepared again without any change
       - name: Version commit
         run: |
           node "$RELEASE_CLI" apply "$RUNNER_TEMP/release-plan"
+          node "$RELEASE_CLI" stamp "$VERSION"
           head="$BRANCH"
           if [ "$BRANCH" = main ]; then
             head="chore/release-$VERSION-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"

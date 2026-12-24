@@ -463,7 +463,13 @@ The team comes first: the rule of `main` only offers the teams to which the proj
 
 1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role. Do it for each new project: a role that covers every repository of the organization is not enough for the rule of step 3.
 2. **Betas and alphas.** In the project, Settings > Environments > **New environment**, named exactly `release`. Check **Required reviewers**, choose the team, and leave **Prevent self-review** unchecked if a member must be able to approve a version they started. Click **Save protection rules**.
-3. **Stables.** In Settings > Rules, open the rule that requires a pull request before merging on `main`, and check **Require review from specific teams**. Add the team, set **Approvals** to 1 (with 0, its approval is optional), and enter the file `Cargo.toml`, without a slash in front. It covers those of the crates too, in any folder. Every version PR changes this file, so GitHub asks the team for a review, and the PR cannot be merged without it. People in the bypass list of the rule can still merge without an approval.
+3. **Stables.** In Settings > Rules, open the rule that requires a pull request before merging on `main`, and check **Require review from specific teams**. Add the team, set **Approvals** to 1 (with 0, its approval is optional), and enter this file:
+
+   ```
+   .github/release-version
+   ```
+
+   `release` writes it in every version PR and nothing else changes it, so GitHub asks the team for a review on these PRs only, and they cannot be merged without it. The first stable creates the file. People in the bypass list of the rule can still merge without an approval.
 
 A beta or an alpha then stops after its build. A member of the team opens the run, clicks **Review deployments**, then **Approve and deploy**, and the version is published. **Reject** publishes nothing. Until someone answers, the next `release` waits for its turn. For a stable, approving and merging the version PR is enough.
 
