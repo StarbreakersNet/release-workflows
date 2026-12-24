@@ -1,0 +1,24 @@
+name: try
+on:
+  push:
+    branches: [test/review-request]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          url=$(gh pr create --head test/review-request --base main --title "test: demande de review (essai, à ignorer)" --body "Essai de la demande de review faite par un workflow. Fermée aussitôt.")
+          pr="${url##*/}"
+          for time in first again; do
+            if ! refusal=$(gh api "repos/$GH_REPO/pulls/$pr/requested_reviewers" --silent -f "reviewers[]=$GITHUB_ACTOR" 2>&1); then
+              echo "RESULT $time refused: $refusal"
+            fi
+            gh api "repos/$GH_REPO/pulls/$pr" --jq '"RESULT '"$time"' author=\(.user.login) reviewers=\([.requested_reviewers[].login])"'
+          done
+          gh pr close "$pr" --delete-branch
