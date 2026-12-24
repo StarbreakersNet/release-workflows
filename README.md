@@ -496,3 +496,4 @@ In every case:
 The workflows are thin: what they decide is in `src/`, without any dependency, and `node --test` checks it. In these workflows, `$/setup` is the action of this repository at the commit being run, so the scripts always match the workflow that calls them.
 
 To publish a version: merge, then create a GitHub release with a new `vX.Y.Z` tag on `main`. A published tag never moves: the projects rely on it (Settings > General > Releases > **Enable release immutability** enforces it). A change that asks a project to edit its files is a major version.
+test
