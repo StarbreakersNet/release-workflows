@@ -1,6 +1,6 @@
 name: publish
 
-# Puts a version online: a GitHub release with the project's files, their checksums and the notes of
+# Puts a version online: a GitHub release with the project's files, if any, their checksums and the notes of
 # the run's "release-plan" artifact. After the build for a beta or an alpha, after the merge of the
 # version PR for a stable.
 on:
@@ -62,10 +62,14 @@ jobs:
       - name: Release
         working-directory: ${{ runner.temp }}/built
         run: |
-          sha256sum --check --strict SHA256SUMS
+          shopt -s nullglob
+          files=(./*)
+          if [ ${#files[@]} -gt 0 ]; then
+            sha256sum --check --strict SHA256SUMS
+          fi
           options=()
           if [[ "$VERSION" == *-* ]]; then
             options+=(--prerelease)
           fi
-          gh release create "$VERSION" ./* \
+          gh release create "$VERSION" "${files[@]}" \
             --target "$COMMIT" --title "v$VERSION" --notes-file ../release-plan/notes.md "${options[@]}"

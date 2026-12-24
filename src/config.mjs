@@ -16,8 +16,8 @@ export function parseConfig(text) {
   if (unknown.length > 0) {
     throw new Error(`unknown setting in ${CONFIG_FILE}: ${unknown.join(", ")} (known: ${SETTINGS.join(", ")})`);
   }
-  if (!Array.isArray(config.files) || config.files.length === 0) {
-    throw new Error(`"files" in ${CONFIG_FILE} must list the files to publish`);
+  if (!Array.isArray(config.files)) {
+    throw new Error(`"files" in ${CONFIG_FILE} must list the files to publish, or be [] for a project that has none`);
   }
   const languages = Object.keys(config.changelogs);
   const untranslated = languages.filter(language => !LANGUAGES[language]);

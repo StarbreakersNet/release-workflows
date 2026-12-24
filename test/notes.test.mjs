@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addedLines } from "../src/changelog.mjs";
-import { releaseBody, withVersionText, writeNotes } from "../src/notes.mjs";
+import { releaseBody, versionPrText, withVersionText, writeNotes } from "../src/notes.mjs";
 
 const REPO_URL = "https://github.com/owner/repo";
 const nested = notes => notes.replaceAll("### ", "#### ");
@@ -45,4 +45,11 @@ test("the release shows the first language and folds the others", () => {
     releaseBody({ en: "One", fr: "Un" }),
     "One\n\n<details>\n<summary>Français</summary>\n\nUn\n\n</details>\n",
   );
+});
+
+test("the version PR only talks about files when the project publishes some", () => {
+  const pr = { version: "4.1.0", branch: "main", commit: "0123456789", tried: "4.0.0", merged: [], repoUrl: REPO_URL };
+  const text = hasFiles => versionPrText({ ...pr, runUrl: "run", changelogs: ["CHANGELOG.md"], hasFiles });
+  assert.match(text(true), /fichiers à publier sont déjà construits/);
+  assert.doesNotMatch(text(false), /fichiers|l'app /);
 });
