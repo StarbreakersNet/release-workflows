@@ -461,7 +461,7 @@ By default, anyone with write access to the project can publish. With this step,
 
 Do it in this order: GitHub ignores a team that does not have access to the project yet.
 
-1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role.
+1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role. To cover every project of the organization at once, give the team the **All-repository write** role instead, in the organization's Settings > Organization roles.
 2. **Betas and alphas.** In the project, Settings > Environments > **New environment**, named exactly `release`. Check **Required reviewers**, choose the team, and leave **Prevent self-review** unchecked if a member must be able to approve a version they started. Click **Save protection rules**.
 3. **Stables.** Merge a PR that adds `.github/CODEOWNERS`, with the name of the organization. The version PR always changes `Cargo.toml`, so GitHub asks the team for a review. The second line protects this file and the workflows:
 
