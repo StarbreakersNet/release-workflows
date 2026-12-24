@@ -29,7 +29,9 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     # Waits for its reviewers, if the project has set some. Not a stable: its version PR was approved
-    environment: ${{ contains(inputs.version, '-') && 'prerelease-approval' || '' }}
+    environment:
+      name: ${{ contains(inputs.version, '-') && 'prerelease-approval' || '' }}
+      deployment: false
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

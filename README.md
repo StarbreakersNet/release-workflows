@@ -481,6 +481,7 @@ A beta or an alpha then stops after its build. A member of the team opens the ru
 What it does not do:
 
 - **It prevents mistakes, not a member with write access who wants to go around it**: an alpha runs the workflows of its own branch, where the approval can be removed, and write access also allows creating a release by hand.
+- **It does not run custom protection rules**, the ones that a GitHub App adds to an environment: with one of them on `prerelease-approval`, betas and alphas fail. An approval is not a deployment, so none is recorded on the page of the project, and these rules need one.
 - **In a private repository**, the approval of betas and alphas needs GitHub Enterprise, and the one of stables a paid plan.
 
 ## Adopting it in a deployed site
