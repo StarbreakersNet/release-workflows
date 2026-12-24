@@ -47,6 +47,7 @@ Someone runs `release` in the project (Actions tab → release → Run workflow)
 
 - **The number** counts from the latest stable tag. The largest type (`patch`, `minor`, `major`) of a cycle wins: after `0.11.1-beta.1`, a minor beta is `0.12.0-beta.1`.
 - **The notes** are the lines that each PR adds under `## [Unreleased]` in the changelogs, which describe the difference with the latest stable. They can be edited in the version PR without building again; any other change there builds again at the merge.
+- **The version PR asks for a review from the person who ran `release`**, so that GitHub notifies them. It can be merged without this review.
 - **The version PR publishes what it contains**, not `main` at the time of the merge. Running `release` again replaces it. A changelog line merged in between goes back under `Unreleased` at the next release.
 - **Until the version is published, do not merge a PR that changes `.github/workflows`**, Dependabot's included. GitHub does not let a workflow create a branch or a tag on a commit whose workflows are no longer those of any branch or tag, so the release would fail.
 
@@ -163,7 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.2
+      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.3
 
   # The project's jobs: format, lint, tests…
 ```
@@ -208,7 +209,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.2
+        uses: StarbreakersNet/release-workflows/apply@v1.0.3
 
       # Here, the project builds, signs with its secrets, and makes App-Windows.zip
 
@@ -251,7 +252,7 @@ In `build.yml`, each system uploads its file and the `.sig` that Tauri made next
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.2
+        uses: StarbreakersNet/release-workflows/apply@v1.0.3
       - uses: actions/download-artifact@v8
         with:
           pattern: App-*
@@ -318,7 +319,7 @@ concurrency:
 
 jobs:
   plan:
-    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.3
     with:
       channel: ${{ inputs.channel }}
       type: ${{ inputs.type }}
@@ -339,7 +340,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'publish'
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.3
     with:
       version: ${{ needs.plan.outputs.version }}
       commit: ${{ github.sha }}
@@ -350,7 +351,7 @@ jobs:
   version-pr:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'prepare'
-    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.3
     with:
       version: ${{ needs.plan.outputs.version }}
     permissions:
@@ -380,7 +381,7 @@ permissions:
 
 jobs:
   arrived:
-    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.3
     permissions:
       actions: read
       contents: read
@@ -405,7 +406,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.arrived.outputs.action == 'publish'
       && (needs.arrived.outputs.build_run != '' || needs.build.result == 'success') }}
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.3
     with:
       version: ${{ needs.arrived.outputs.version }}
       commit: ${{ needs.arrived.outputs.commit }}

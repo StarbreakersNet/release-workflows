@@ -84,6 +84,10 @@ jobs:
           gh api "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=release" --silent
           gh api "repos/$GH_REPO/statuses/$(git rev-parse HEAD)" --silent -f state=success -f context=release \
             -f description="Checked and built: merging publishes $VERSION" -f target_url="$RUN_URL"
+          # Only so that GitHub notifies this person: the PR is ready without it, and its own author is refused
+          if ! refusal=$(gh api "repos/$GH_REPO/pulls/$pr/requested_reviewers" --silent -f "reviewers[]=$GITHUB_ACTOR" 2>&1); then
+            echo "::warning::no review requested from $GITHUB_ACTOR: $refusal"
+          fi
           echo "PR=$pr" >> "$GITHUB_ENV"
           echo "Merging [#$pr]($GITHUB_SERVER_URL/$GH_REPO/pull/$pr) publishes $VERSION, closing it publishes nothing." >> "$GITHUB_STEP_SUMMARY"
       - name: Close the version PR it replaces
