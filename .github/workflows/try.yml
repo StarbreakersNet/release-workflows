@@ -1,0 +1,21 @@
+name: try
+on:
+  push:
+    branches: [test/owners-head]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          url=$(gh pr create --head test/owners-head --base test/owners-base --title "test: équipe release prévenue (essai, à ignorer)" --body "Essai, fermé aussitôt.")
+          pr="${url##*/}"
+          sleep 8
+          gh api "repos/$GH_REPO/pulls/$pr" --jq '"RESULT reviewers=\([.requested_reviewers[].login]) teams=\([.requested_teams[].slug])"'
+          gh pr close "$pr" --delete-branch
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/test/owners-base" --silent
