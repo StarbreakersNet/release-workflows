@@ -167,6 +167,16 @@ jobs:
   # The project's jobs: format, lint, tests…
 ```
 
+To cancel the checks of a PR when a new commit arrives, add this group as it is:
+
+```yaml
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+```
+
+**Keep `github.workflow` in it.** When `release.yml` or `main.yml` calls this file, it is their name, so each one has its own group. With `checks-${{ github.ref }}` alone, a PR merged during a release would cancel the checks of this release, and stop it.
+
 #### `.github/workflows/build.yml`
 
 ```yaml
@@ -215,6 +225,60 @@ Three things to respect:
 - **Keep `apply` right after the checkout.** It writes the new number in the project: anything built before it would carry the old one.
 - **Upload each file of `release.json` once**, under the exact name written there. The artifact can have any name, except one that starts with `release-`: those belong to these workflows.
 - **Leave `concurrency` out of `build.yml`.** With it, a build started by hand could cancel the one of a version about to be published.
+
+#### An app with the Tauri updater
+
+The [Tauri updater](https://v2.tauri.app/plugin/updater/) reads a `latest.json` with the version, the address of each file and its signature. `build.yml` can write it in a last job, and nothing else changes: it is one more file to publish.
+
+In `release.json`, list it with the files that the updater downloads:
+
+```json
+{
+  "files": ["App-Windows.exe", "App-macOS.app.tar.gz", "latest.json"]
+}
+```
+
+In `build.yml`, each system uploads its file and the `.sig` that Tauri made next to it in the same artifact, here `App-Windows` and `App-macOS`. Then:
+
+```yaml
+  latest-json:
+    name: latest.json
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - if: inputs.has_release_plan
+        uses: StarbreakersNet/release-workflows/apply@v1.0.2
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: App-*
+          path: built
+          merge-multiple: true
+      - run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          jq -n --arg version "$version" \
+            --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$version" \
+            --rawfile windows built/App-Windows.exe.sig \
+            --rawfile macos built/App-macOS.app.tar.gz.sig \
+            '{
+              version: $version,
+              platforms: {
+                "windows-x86_64": { url: "\($url)/App-Windows.exe", signature: $windows },
+                "darwin-aarch64": { url: "\($url)/App-macOS.app.tar.gz", signature: $macos }
+              }
+            }' > latest.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: latest-json
+          path: latest.json
+          if-no-files-found: error
+```
+
+- **Stable channel**: the app reads `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`. GitHub never counts a beta or an alpha as the latest release.
+- **Beta and alpha channels**: each release has its own `latest.json`. The app finds the release to install ([What the app has to do](#what-the-app-has-to-do)), then gives the address of its `latest.json` to the updater.
+- **The notes** are left out of the file on purpose: they can still change in the version PR, after the build.
 
 ### 6. The two workflows that call this repository
 
