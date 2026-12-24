@@ -459,11 +459,11 @@ The number is counted from the latest stable tag, so there must be one, **withou
 
 By default, anyone with write access to the project can publish. With this step, GitHub notifies a team when a version is ready, and nothing comes out before one of its members approves. To change who approves, change the members of the team.
 
-The team comes first: the other two settings only offer the teams that have access to the project.
+The team comes first: the rule of `main` only offers the teams to which the project was added.
 
-1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role. To cover every project of the organization at once, give the team the **All-repository write** role instead, in the organization's Settings > Organization roles.
+1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role. Do it for each new project: a role that covers every repository of the organization is not enough for the rule of step 3.
 2. **Betas and alphas.** In the project, Settings > Environments > **New environment**, named exactly `release`. Check **Required reviewers**, choose the team, and leave **Prevent self-review** unchecked if a member must be able to approve a version they started. Click **Save protection rules**.
-3. **Stables.** In Settings > Rules, open the rule that requires a pull request before merging on `main`, and check **Require review from specific teams**. Add the team, with one approval and the file `/Cargo.toml` (from the root of the project, if it is in a subfolder). Every version PR changes this file, so GitHub asks the team for a review, and the PR cannot be merged without it. People in the bypass list of the rule can still merge without an approval.
+3. **Stables.** In Settings > Rules, open the rule that requires a pull request before merging on `main`, and check **Require review from specific teams**. Add the team, set **Approvals** to 1 (with 0, its approval is optional), and enter the file `Cargo.toml`, without a slash in front (with its path from the root of the project, if it is in a subfolder). Every version PR changes this file, so GitHub asks the team for a review, and the PR cannot be merged without it. People in the bypass list of the rule can still merge without an approval.
 
 A beta or an alpha then stops after its build. A member of the team opens the run, clicks **Review deployments**, then **Approve and deploy**, and the version is published. **Reject** publishes nothing. Until someone answers, the next `release` waits for its turn. For a stable, approving and merging the version PR is enough.
 
