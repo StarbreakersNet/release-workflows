@@ -9,6 +9,7 @@ import { gather } from "./gather.mjs";
 import { buildName, merged } from "./merged.mjs";
 import { withVersionText } from "./notes.mjs";
 import { apply, plan } from "./plan.mjs";
+import { writeStamp } from "./stamp.mjs";
 import { readText } from "./text.mjs";
 
 /** The PR's description, from the current one (`current.md`) when it already exists. */
@@ -30,6 +31,7 @@ function checkChangelog() {
 const COMMANDS = {
   plan: { usage: "<folder>", run: plan },
   apply: { usage: "<folder>", run: apply },
+  stamp: { usage: "<version>", run: writeStamp },
   commit: { usage: "<branch> <message>", run: commitVersion },
   body: { usage: "<folder>", run: body },
   merged: { usage: "<folder>", run: merged },

@@ -1,6 +1,6 @@
 import { gh, git } from "./git.mjs";
 
-/** The files changed by `apply`, as the index holds them: git may check them out with other line endings. */
+/** The files changed for the version, as the index holds them: git may check them out with other line endings. */
 function changedFiles() {
   git("add", "--update");
   const paths = git("diff", "--cached", "--name-only", "-z").split("\0").filter(Boolean);

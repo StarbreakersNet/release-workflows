@@ -6,6 +6,7 @@ import { readConfig } from "./config.mjs";
 import { fileAt, gh, git, isAncestor, listTags } from "./git.mjs";
 import { releaseBody } from "./notes.mjs";
 import { report, setOutputs } from "./output.mjs";
+import { isStamped, STAMP_FILE } from "./stamp.mjs";
 import { currentVersion } from "./version-files.mjs";
 import { compareVersions, latestStable, MAIN, parseTag, VERSION_COMMIT } from "./versions.mjs";
 
@@ -104,6 +105,9 @@ export function merged(folder) {
     throw new Error(`${version} does not come from a version PR ("${RELEASE_LABEL}" label): nothing is published`);
   }
   const released = releasedCommit(commit, pull.head.sha);
+  if (!isStamped(version, before, released)) {
+    throw new Error(`${STAMP_FILE} was not changed for ${version}, which nobody was asked to approve: run release again`);
+  }
   const [versionFile] = config.versionFiles;
   if (currentVersion(versionFile, fileAt(released, versionFile)) !== version) {
     throw new Error(`${versionFile} does not have the number ${version} in ${released}`);

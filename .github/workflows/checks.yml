@@ -30,6 +30,7 @@ jobs:
           for change in README.md nothing; do
             if [ "$change" != nothing ]; then
               echo test >> "$change"
+              node "$RELEASE_CLI" stamp 0.0.0
             fi
             node "$RELEASE_CLI" commit "$BRANCH" "test: $change"
             git fetch --quiet --depth=1 origin "$BRANCH"
@@ -38,6 +39,7 @@ jobs:
           done
           test "$(grep -c ': valid$' signatures)" -eq 2
           test "$(git show HEAD:README.md | tail -n 1)" = test
+          git show HEAD:.github/release-version | grep -x 'version 0.0.0'
       - if: always()
         run: git push origin --delete "$BRANCH"
 
