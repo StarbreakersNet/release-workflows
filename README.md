@@ -37,7 +37,7 @@ These workflows never receive a secret of the project: `secrets: inherit` only g
 
 ## How a version comes out
 
-Someone runs `release` in the project (Actions tab → release → Run workflow) and picks a **channel** and a **type**. Nobody writes a number.
+Someone runs `release` in the project (Actions tab → release → Run workflow) and picks a **channel** and a **version bump**. Nobody writes a number.
 
 | Channel | Published from | Number | What happens |
 |---|---|---|---|
@@ -286,6 +286,8 @@ In `build.yml`, each system uploads its file and the `.sig` that Tauri made next
 
 The file must have this name: a merge only publishes files built by it.
 
+In the "Run workflow" form, GitHub shows the `description` of a field as its title, and nothing else. Keep it to a few words, here and in the project's other workflows run by hand: the details go in the project's README.
+
 ```yaml
 name: release
 
@@ -293,16 +295,17 @@ on:
   workflow_dispatch:
     inputs:
       channel:
+        description: Channel
         type: choice
         options: [beta, stable, alpha]
         default: beta
       type:
-        description: Type of the changes since the latest stable
+        description: Version bump
         type: choice
         options: [patch, minor, major]
         default: patch
       dry_run:
-        description: Shows the number, the notes and what was merged, publishes nothing
+        description: Dry run (publishes nothing)
         type: boolean
         default: false
 
