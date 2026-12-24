@@ -29,6 +29,16 @@ function checkFixBranch(stable) {
   }
 }
 
+/** The title and the number of a merged PR, with either of the titles that GitHub gives to merge commits. */
+export function mergedPull(subject, body) {
+  const [, title, pull] = /^(.*) \(#(\d+)\)$/.exec(subject) ?? [];
+  if (pull) {
+    return { title, pull };
+  }
+  const merged = /^Merge pull request #(\d+)/.exec(subject)?.[1];
+  return { title: (merged && body.trim().split("\n")[0]) || subject, pull: merged };
+}
+
 function mergedSince(tag, repoUrl) {
   const log = git("log", "--first-parent", "--format=%h%x1f%s%x1f%b%x1e", `${tag}..HEAD`);
   return log
@@ -37,8 +47,7 @@ function mergedSince(tag, repoUrl) {
     .filter(Boolean)
     .map(entry => {
       const [hash, subject, body = ""] = entry.split("\x1f");
-      const pull = /^Merge pull request #(\d+)/.exec(subject)?.[1];
-      const title = (pull && body.trim().split("\n")[0]) || subject;
+      const { title, pull } = mergedPull(subject, body);
       return { title, source: pull ? `[#${pull}](${repoUrl}/pull/${pull})` : hash };
     })
     .filter(({ title }) => !VERSION_COMMIT.test(title))
@@ -48,7 +57,7 @@ function mergedSince(tag, repoUrl) {
 /** The number, the notes and the changelogs of the next version, written in a folder. */
 export function plan(folder) {
   const { CHANNEL: channel, TYPE: type, BRANCH: branch, REPO_URL: repoUrl, RUN_URL: runUrl } = process.env;
-  const { changelogs: files } = readConfig();
+  const { changelogs: files, files: published } = readConfig();
   checkBranch(channel, branch);
   const tags = listTags();
   const version = nextVersion({ channel, type, branch, tags });
@@ -100,7 +109,8 @@ export function plan(folder) {
   report(summary);
   if (channel === "stable") {
     const commit = git("rev-parse", "HEAD").trim();
-    const text = { version, branch, commit, tried, merged, repoUrl, runUrl, changelogs: Object.values(files) };
+    const hasFiles = published.length > 0;
+    const text = { version, branch, commit, tried, merged, repoUrl, runUrl, hasFiles, changelogs: Object.values(files) };
     writeFileSync(join(folder, "pr.md"), versionPrText(text));
   }
   const action = channel === "stable" ? "prepare" : "publish";

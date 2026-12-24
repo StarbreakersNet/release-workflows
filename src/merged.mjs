@@ -121,7 +121,9 @@ export function merged(folder) {
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "notes.md"), releaseBody(notes));
   report(`# ${version}\n\nPublished from ${released} (#${pull.number}).`);
-  const build = findBuild(released, repo, config);
-  report(build.build_run ? `Already built by run ${build.build_run}.` : "To build: not built yet, or changed since.");
+  const build = config.files.length > 0 ? findBuild(released, repo, config) : {};
+  if (config.files.length > 0) {
+    report(build.build_run ? `Already built by run ${build.build_run}.` : "To build: not built yet, or changed since.");
+  }
   setOutputs({ version, commit: released, action: "publish", ...build });
 }

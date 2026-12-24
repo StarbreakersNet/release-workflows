@@ -18,5 +18,21 @@ test("only the version of the workspace changes in the Cargo files", () => {
 
 test("a project without a workspace version is refused", () => {
   assert.throws(() => currentVersion("Cargo.toml", '[package]\nversion = "0.11.0"\n'), /workspace\.package/);
-  assert.throws(() => currentVersion("Cargo.lock", LOCK), /no version/);
+  assert.throws(() => currentVersion("Cargo.lock", LOCK), /no version to read.*first/);
+});
+
+test("only the version of the project changes in package.json, not its formatting", () => {
+  const manifest = String.raw`{
+    "description": "a \"version\": \"4.0.0\" { in a text",
+    "volta": { "version": "4.0.0" },
+    "tools": [{ "version": "4.0.0" }],
+    "version" : "4.0.0",
+    "files": ["a", "b"],
+    "other": { "version": "4.0.0" }
+}
+`;
+  const next = withVersion("package.json", manifest, "4.0.0", "4.1.0");
+  assert.equal(next, manifest.replace('"version" : "4.0.0"', '"version" : "4.1.0"'));
+  assert.equal(currentVersion("package.json", next), "4.1.0");
+  assert.throws(() => currentVersion("package.json", '{ "volta": { "version": "1.0.0" } }'), /at the top level/);
 });

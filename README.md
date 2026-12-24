@@ -1,10 +1,11 @@
 # release-workflows
 
-How the StarbreakersNet apps publish their versions: the number, the notes in English and French, the version PR and the GitHub release. Each project keeps its own checks and its own build, and calls these workflows at a version it chooses.
+How the StarbreakersNet apps and sites publish their versions: the number, the notes in English and French, the version PR and the GitHub release. Each project keeps its own checks and its own build, and calls these workflows at a version it chooses.
 
 - [Who does what](#who-does-what)
 - [How a version comes out](#how-a-version-comes-out)
 - [Adopting it in a project](#adopting-it-in-a-project)
+- [Adopting it in a deployed site](#adopting-it-in-a-deployed-site)
 - [What the app has to do](#what-the-app-has-to-do)
 - [Day to day](#day-to-day)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -53,9 +54,11 @@ Someone runs `release` in the project (Actions tab → release → Run workflow)
 
 ## Adopting it in a project
 
+This section is written for an app, which publishes files. For a site put online by its host, read [Adopting it in a deployed site](#adopting-it-in-a-deployed-site) next to it.
+
 What the project needs before starting:
 
-- **A Cargo workspace.** The number is only written in `Cargo.toml` and `Cargo.lock` today: a project without Rust, versioned in a `package.json` for example, is not supported yet.
+- **A version in a Cargo workspace or in a `package.json`.** The number is written in `Cargo.toml`, `Cargo.lock` and `package.json`, and in no other file.
 - **A default branch named `main`.**
 - **To be public**, if its app looks for its updates on GitHub without signing in.
 
@@ -89,6 +92,8 @@ version = "0.0.0"
 - In the `Cargo.toml` of each crate, write `version.workspace = true` instead of a number.
 - Commit `Cargo.lock`.
 - In a Tauri app, remove `version` from `tauri.conf.json`: Tauri then uses the one of `Cargo.toml`.
+
+A project without Rust keeps it at the top level of its `package.json` instead, and sets `"versionFiles": ["package.json"]` in step 4. An npm `package-lock.json` repeats this number and is not updated: `yarn.lock` and `pnpm-lock.yaml` do not have it.
 
 ### 3. The changelogs
 
@@ -134,9 +139,9 @@ A project that already has an English changelog keeps it as it is, and its trans
 
 | Setting | What it is | Default |
 |---|---|---|
-| `files` | The files to publish, with the exact names that the app downloads. `SHA256SUMS` is added | required |
+| `files` | The files to publish, with the exact names that the app downloads. `SHA256SUMS` is added. `[]` for a project that publishes none | required |
 | `changelogs` | One changelog per language (`en`, `fr`). The first one is shown on the release, the others are folded below | `{ "en": "CHANGELOG.md", "fr": "CHANGELOG.fr.md" }` |
-| `versionFiles` | The files that carry the number, the `Cargo.toml` with `[workspace.package]` first. In a subfolder: `["src-tauri/Cargo.toml", "src-tauri/Cargo.lock"]` | `["Cargo.toml", "Cargo.lock"]` |
+| `versionFiles` | The files that carry the number: `Cargo.toml`, `Cargo.lock` or `package.json`. The first one is read to know the current number: the `Cargo.toml` with `[workspace.package]`, or a `package.json`. In a subfolder: `["src-tauri/Cargo.toml", "src-tauri/Cargo.lock"]` | `["Cargo.toml", "Cargo.lock"]` |
 
 The names are the same for every version: a number in them is not supported.
 
@@ -164,7 +169,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.3
+      - uses: StarbreakersNet/release-workflows/check-changelog@v1.1.0
 
   # The project's jobs: format, lint, tests…
 ```
@@ -209,7 +214,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.3
+        uses: StarbreakersNet/release-workflows/apply@v1.1.0
 
       # Here, the project builds, signs with its secrets, and makes App-Windows.zip
 
@@ -252,7 +257,7 @@ In `build.yml`, each system uploads its file and the `.sig` that Tauri made next
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.3
+        uses: StarbreakersNet/release-workflows/apply@v1.1.0
       - uses: actions/download-artifact@v8
         with:
           pattern: App-*
@@ -319,7 +324,7 @@ concurrency:
 
 jobs:
   plan:
-    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.3
+    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.1.0
     with:
       channel: ${{ inputs.channel }}
       type: ${{ inputs.type }}
@@ -340,7 +345,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'publish'
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.3
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.1.0
     with:
       version: ${{ needs.plan.outputs.version }}
       commit: ${{ github.sha }}
@@ -351,7 +356,7 @@ jobs:
   version-pr:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'prepare'
-    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.3
+    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.1.0
     with:
       version: ${{ needs.plan.outputs.version }}
     permissions:
@@ -381,7 +386,7 @@ permissions:
 
 jobs:
   arrived:
-    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.3
+    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.1.0
     permissions:
       actions: read
       contents: read
@@ -406,7 +411,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.arrived.outputs.action == 'publish'
       && (needs.arrived.outputs.build_run != '' || needs.build.result == 'success') }}
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.3
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.1.0
     with:
       version: ${{ needs.arrived.outputs.version }}
       commit: ${{ needs.arrived.outputs.commit }}
@@ -476,7 +481,125 @@ A beta or an alpha then stops after its build. A member of the team opens the ru
 What it does not do:
 
 - **It prevents mistakes, not a member with write access who wants to go around it**: an alpha runs the workflows of its own branch, where the approval can be removed, and write access also allows creating a release by hand.
+- **It does not run custom protection rules**, the ones that a GitHub App adds to an environment: with one of them on `prerelease-approval`, betas and alphas fail. An approval is not a deployment, so none is recorded on the page of the project, and these rules need one.
 - **In a private repository**, the approval of betas and alphas needs GitHub Enterprise, and the one of stables a paid plan.
+
+## Adopting it in a deployed site
+
+A site versioned in `package.json` and put online by its host has nothing to attach to a release. The version PR, its notes and its approval work the same way: merging it creates the tag, and the host deploys production from this tag. Follow the steps [above](#adopting-it-in-a-project), with these differences.
+
+### Before starting: the host
+
+- **It must deploy production on a tag.** The workflows create the tag with the token that GitHub gives them. [This token does not start other workflows](https://docs.github.com/en/actions/concepts/security/github_token), but this limit is about workflows only: the webhooks that tell a host about a new tag are still sent. Check it with the first version. If production is deployed by a GitHub workflow instead, do not start it from the tag: call it in `main.yml`, in a job with `needs: publish`.
+- **Look at which commit it deploys.** The tag is on the content of the version PR. Some hosts only use the tag as a signal, and deploy the latest commit of `main`: with one of these, merge nothing between the launch of `release` and the deployment.
+- **Offer the stable channel only.** A beta and an alpha create a tag too, such as `4.1.0-beta.1`: a host that deploys production on any tag would put them in production. To let people try `main` before a stable, have the host deploy it on a test address at each push.
+
+### What changes in the steps
+
+- **Step 2, the version**: it lives in `package.json`, where an existing site leaves the number it has.
+- **Step 4, `release.json`**: an empty list says that there is no file to publish. Without `files`, a release stops: an app that forgets them must not come out empty.
+
+  ```json
+  {
+    "files": [],
+    "versionFiles": ["package.json"]
+  }
+  ```
+
+- **Step 5, the project's own workflows**: only `checks.yml`, there is no `build.yml`. Make the site there too, so that a version that cannot be built never gets its PR. The checks of `main` are started by `main.yml`: remove `push` from the triggers of `checks.yml`.
+- **Step 6, the two workflows**: the ones below, shorter.
+- **Step 8, the trial**: a dry run, then a first `patch` stable.
+- **Step 9, the approval**: items 1 and 3 only, the environment is for betas and alphas.
+
+#### `.github/workflows/release.yml` of a site
+
+```yaml
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: Version bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        description: Dry run (publishes nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  plan:
+    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.1.0
+    with:
+      channel: stable
+      type: ${{ inputs.type }}
+      dry_run: ${{ inputs.dry_run }}
+
+  checks:
+    needs: plan
+    if: needs.plan.outputs.action != ''
+    uses: ./.github/workflows/checks.yml
+
+  version-pr:
+    needs: [plan, checks]
+    if: needs.plan.outputs.action == 'prepare'
+    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.1.0
+    with:
+      version: ${{ needs.plan.outputs.version }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      statuses: write
+```
+
+#### `.github/workflows/main.yml` of a site
+
+```yaml
+name: main
+run-name: "${{ contains(join(github.event.commits.*.message, ' '), 'chore(release): version ') && 'Release' || '' }}"
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  arrived:
+    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.1.0
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+
+  checks:
+    needs: arrived
+    if: needs.arrived.outputs.action != 'publish'
+    uses: ./.github/workflows/checks.yml
+
+  publish:
+    needs: arrived
+    if: needs.arrived.outputs.action == 'publish'
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.1.0
+    with:
+      version: ${{ needs.arrived.outputs.version }}
+      commit: ${{ needs.arrived.outputs.commit }}
+    permissions:
+      actions: read
+      contents: write
+```
+
+In the version PR, only the changelogs can be edited without a risk. Any other change is published too: wait for the checks of the PR before merging it.
 
 ## What the app has to do
 

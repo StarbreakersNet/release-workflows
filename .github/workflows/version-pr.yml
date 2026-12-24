@@ -54,9 +54,11 @@ jobs:
             echo "BUILD_NAME=$build_name"
           } >> "$GITHUB_ENV"
       - name: Files to publish
+        id: gather
         run: node "$RELEASE_CLI" gather "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/built"
       # Named after the content of the version commit: the merge finds it only if nothing but the changelogs changed
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - if: steps.gather.outputs.files != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ env.BUILD_NAME }}
           path: ${{ runner.temp }}/built

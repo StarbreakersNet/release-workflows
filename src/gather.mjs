@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { readConfig } from "./config.mjs";
+import { setOutputs } from "./output.mjs";
 
 // "release-plan" and "release-build-…", the artifacts of these workflows
 const OWN_ARTIFACTS = /^release-/;
@@ -22,10 +23,16 @@ export function findFiles(artifacts, files) {
   });
 }
 
-/** Puts the files to publish in one folder, with the SHA256SUMS that the apps check. */
+/** Puts the files to publish in one folder, with the SHA256SUMS that the apps check: nothing for a project without files. */
 export function gather(artifacts, folder) {
   mkdirSync(folder, { recursive: true });
-  const sums = findFiles(artifacts, readConfig().files).map(path => {
+  const { files } = readConfig();
+  setOutputs({ files: files.length });
+  if (files.length === 0) {
+    process.stdout.write("This project publishes no file.\n");
+    return;
+  }
+  const sums = findFiles(artifacts, files).map(path => {
     copyFileSync(path, join(folder, basename(path)));
     return `${createHash("sha256").update(readFileSync(path)).digest("hex")}  ${basename(path)}\n`;
   });
