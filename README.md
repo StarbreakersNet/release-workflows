@@ -48,6 +48,7 @@ Someone runs `release` in the project (Actions tab → release → Run workflow)
 - **The number** counts from the latest stable tag. The largest type (`patch`, `minor`, `major`) of a cycle wins: after `0.11.1-beta.1`, a minor beta is `0.12.0-beta.1`.
 - **The notes** are the lines that each PR adds under `## [Unreleased]` in the changelogs, which describe the difference with the latest stable. They can be edited in the version PR without building again; any other change there builds again at the merge.
 - **The version PR publishes what it contains**, not `main` at the time of the merge. Running `release` again replaces it. A changelog line merged in between goes back under `Unreleased` at the next release.
+- **Until the version is published, do not merge a PR that changes `.github/workflows`**, Dependabot's included. GitHub does not let a workflow create a branch or a tag on a commit whose workflows are no longer those of any branch or tag, so the release would fail.
 
 ## Adopting it in a project
 
@@ -481,6 +482,8 @@ In every case:
 |---|---|
 | The checks or the build fail in `release` | Nothing is published and no PR is opened. Fix, then run `release` again: the number is still free |
 | "the version PR could not be opened" | Step 1, first setting, then "Re-run failed jobs" |
+| "Resource not accessible by integration (HTTP 403)" before the version PR is opened, or on a beta or an alpha | A PR that changes `.github/workflows` was merged during the run. Run `release` again: "Re-run failed jobs" would fail the same way |
+| The same error after the merge of the version PR | Same cause, and the branch of the version PR is gone. Click **Restore branch** on this PR, then "Re-run failed jobs" |
 | Publishing fails after the merge | Open the run (Actions > main, named "Release") and choose "Re-run failed jobs": same files, same number. If the code has to be fixed, merge the fix and run `release` again: the new version PR takes the same number and all its notes |
 | A published beta is bad | Delete its release and **keep its tag**, so that its number is never used again. Then publish the next one |
 | The version PR is out of date | Run `release` again: a new PR replaces it |
