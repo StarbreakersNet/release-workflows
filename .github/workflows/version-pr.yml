@@ -41,14 +41,13 @@ jobs:
       - name: Version commit
         run: |
           node "$RELEASE_CLI" apply "$RUNNER_TEMP/release-plan"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --all --allow-empty -m "chore(release): version $VERSION"
           head="$BRANCH"
           if [ "$BRANCH" = main ]; then
             head="chore/release-$VERSION-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
           fi
-          git push origin "HEAD:refs/heads/$head"
+          node "$RELEASE_CLI" commit "$head" "chore(release): version $VERSION"
+          git fetch --quiet --depth=1 origin "$head"
+          git reset --quiet --hard FETCH_HEAD
           build_name=$(node "$RELEASE_CLI" build-name HEAD)
           {
             echo "HEAD_BRANCH=$head"

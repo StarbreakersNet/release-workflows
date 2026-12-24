@@ -7,8 +7,13 @@ export function git(...args) {
   return execFileSync("git", args, OPTIONS);
 }
 
-export function gh(path) {
-  return JSON.parse(execFileSync("gh", ["api", path], OPTIONS));
+/** GitHub's API: reads, or sends `body` when there is one. */
+export function gh(path, body, method = "POST") {
+  if (!body) {
+    return JSON.parse(execFileSync("gh", ["api", path], OPTIONS));
+  }
+  const options = { ...OPTIONS, input: JSON.stringify(body), stdio: "pipe" };
+  return JSON.parse(execFileSync("gh", ["api", "--method", method, path, "--input", "-"], options));
 }
 
 export function listTags() {

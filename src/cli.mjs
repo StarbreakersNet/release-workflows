@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { changelogErrors } from "./check-changelog.mjs";
+import { commitVersion } from "./commit.mjs";
 import { readConfig } from "./config.mjs";
 import { gather } from "./gather.mjs";
 import { buildName, merged } from "./merged.mjs";
@@ -29,6 +30,7 @@ function checkChangelog() {
 const COMMANDS = {
   plan: { usage: "<folder>", run: plan },
   apply: { usage: "<folder>", run: apply },
+  commit: { usage: "<branch> <message>", run: commitVersion },
   body: { usage: "<folder>", run: body },
   merged: { usage: "<folder>", run: merged },
   gather: { usage: "<artifacts> <folder>", run: gather },

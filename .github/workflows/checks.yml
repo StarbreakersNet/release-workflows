@@ -9,6 +9,38 @@ permissions:
   contents: read
 
 jobs:
+  # A pull request from a fork cannot write here
+  signature:
+    name: Signed version commit
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: test/version-commit-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - uses: $/setup
+      - name: Commit on a new branch, then on the same one
+        run: |
+          for change in README.md nothing; do
+            if [ "$change" != nothing ]; then
+              echo test >> "$change"
+            fi
+            node "$RELEASE_CLI" commit "$BRANCH" "test: $change"
+            git fetch --quiet --depth=1 origin "$BRANCH"
+            git reset --quiet --hard FETCH_HEAD
+            gh api "repos/$GH_REPO/commits/$(git rev-parse HEAD)" --jq '"\(.commit.message): \(.commit.verification.reason)"' | tee -a signatures
+          done
+          test "$(grep -c ': valid$' signatures)" -eq 2
+          test "$(git show HEAD:README.md | tail -n 1)" = test
+      - if: always()
+        run: git push origin --delete "$BRANCH"
+
   tests:
     name: Tests (${{ matrix.os }})
     strategy:
