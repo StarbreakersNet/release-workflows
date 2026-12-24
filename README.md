@@ -461,8 +461,8 @@ By default, anyone with write access to the project can publish. With this step,
 
 The team comes first: the rule of `main` only offers the teams to which the project was added.
 
-1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role. Do it for each new project: a role that covers every repository of the organization is not enough for the rule of step 3.
-2. **Betas and alphas.** In the project, Settings > Environments > **New environment**, named exactly `release`. Check **Required reviewers**, choose the team, and leave **Prevent self-review** unchecked if a member must be able to approve a version they started. Click **Save protection rules**.
+1. **The team.** In the organization, Teams > **New team**: name it `release-approvers`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role. Do it for each new project: a role that covers every repository of the organization is not enough for the rule of step 3.
+2. **Betas and alphas.** In the project, Settings > Environments > **New environment**, named `prerelease-approval`. Check **Required reviewers**, choose the team, and leave **Prevent self-review** unchecked if a member must be able to approve a version they started. Click **Save protection rules**. Check the name twice: GitHub creates a missing environment by itself, without reviewers, and betas would come out without an approval.
 3. **Stables.** In Settings > Rules, open the rule that requires a pull request before merging on `main`, and check **Require review from specific teams**. Add the team, set **Approvals** to 1 (with 0, its approval is optional), and enter this file:
 
    ```
