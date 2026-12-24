@@ -47,8 +47,9 @@ Someone runs `release` in the project (Actions tab → release → Run workflow)
 
 - **The number** counts from the latest stable tag. The largest type (`patch`, `minor`, `major`) of a cycle wins: after `0.11.1-beta.1`, a minor beta is `0.12.0-beta.1`.
 - **The notes** are the lines that each PR adds under `## [Unreleased]` in the changelogs, which describe the difference with the latest stable. They can be edited in the version PR without building again; any other change there builds again at the merge.
+- **A group can approve every version** before it is published, betas and alphas included: see [step 9](#9-optional-a-group-approves-every-version).
 - **The version PR publishes what it contains**, not `main` at the time of the merge. Running `release` again replaces it. A changelog line merged in between goes back under `Unreleased` at the next release.
-- **Until the version is published, do not merge a PR that changes `.github/workflows`**, Dependabot's included. GitHub does not let a workflow create a branch or a tag on a commit whose workflows are no longer those of any branch or tag, so the release would fail.
+- **Until the version is published, do not merge a PR that changes `.github/workflows`**, Dependabot's included. GitHub does not let a workflow create a branch or a tag on a commit whose workflows are no longer those of any branch or tag, so the release would fail. This includes the time a version waits for an approval.
 
 ## Adopting it in a project
 
@@ -163,7 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.2
+      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.3
 
   # The project's jobs: format, lint, tests…
 ```
@@ -208,7 +209,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.2
+        uses: StarbreakersNet/release-workflows/apply@v1.0.3
 
       # Here, the project builds, signs with its secrets, and makes App-Windows.zip
 
@@ -251,7 +252,7 @@ In `build.yml`, each system uploads its file and the `.sig` that Tauri made next
         with:
           ref: ${{ inputs.ref }}
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.2
+        uses: StarbreakersNet/release-workflows/apply@v1.0.3
       - uses: actions/download-artifact@v8
         with:
           pattern: App-*
@@ -318,7 +319,7 @@ concurrency:
 
 jobs:
   plan:
-    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/plan.yml@v1.0.3
     with:
       channel: ${{ inputs.channel }}
       type: ${{ inputs.type }}
@@ -339,7 +340,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'publish'
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.3
     with:
       version: ${{ needs.plan.outputs.version }}
       commit: ${{ github.sha }}
@@ -350,7 +351,7 @@ jobs:
   version-pr:
     needs: [plan, build]
     if: needs.plan.outputs.action == 'prepare'
-    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/version-pr.yml@v1.0.3
     with:
       version: ${{ needs.plan.outputs.version }}
     permissions:
@@ -380,7 +381,7 @@ permissions:
 
 jobs:
   arrived:
-    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.3
     permissions:
       actions: read
       contents: read
@@ -405,7 +406,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.arrived.outputs.action == 'publish'
       && (needs.arrived.outputs.build_run != '' || needs.build.result == 'success') }}
-    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.3
     with:
       version: ${{ needs.arrived.outputs.version }}
       commit: ${{ needs.arrived.outputs.commit }}
@@ -453,6 +454,31 @@ The number is counted from the latest stable tag, so there must be one, **withou
 1. Run it with **dry run** checked: it shows the number, the notes and what was merged, and publishes nothing.
 2. Publish a **beta**: it goes through the build and the publication, and only reaches those who chose this channel.
 3. Publish the **stable**: read its version PR, then merge it.
+
+### 9. Optional: a group approves every version
+
+By default, anyone with write access to the project can publish. With this step, GitHub notifies a team when a version is ready, and nothing comes out before one of its members approves. To change who approves, change the members of the team.
+
+Do it in this order: GitHub ignores a team that does not have access to the project yet.
+
+1. **The team.** In the organization, Teams > **New team**: name it `release`, make it visible, and add its members. Then, in the team > Repositories, add the project with the **Write** role.
+2. **Betas and alphas.** In the project, Settings > Environments > **New environment**, named exactly `release`. Check **Required reviewers**, choose the team, and leave **Prevent self-review** unchecked if a member must be able to approve a version they started. Click **Save protection rules**.
+3. **Stables.** Merge a PR that adds `.github/CODEOWNERS`, with the name of the organization. The version PR always changes `Cargo.toml`, so GitHub asks the team for a review. The second line protects this file and the workflows:
+
+   ```
+   /Cargo.toml @<organization>/release
+   /.github/ @<organization>/release
+   ```
+
+   If `Cargo.toml` is in a subfolder, write its path from the root of the project.
+4. **The rule of `main`.** In Settings > Rules, open the rule that requires an approval before merging, and check **Require review from Code Owners**. People in its bypass list can still merge without an approval.
+
+A beta or an alpha then stops after its build. A member of the team opens the run, clicks **Review deployments**, then **Approve and deploy**, and the version is published. **Reject** publishes nothing. Until someone answers, the next `release` waits for its turn. For a stable, approving and merging the version PR is enough.
+
+What it does not do:
+
+- **It prevents mistakes, not a member with write access who wants to go around it**: an alpha runs the workflows of its own branch, where the approval can be removed, and write access also allows creating a release by hand.
+- **In a private repository**, the approval of betas and alphas needs GitHub Enterprise, and the one of stables a paid plan.
 
 ## What the app has to do
 
